@@ -1,0 +1,40 @@
+# Adds new races to the site. Free on public repositories.
+# The page also adds new races by itself in each visitor's browser,
+# so this job only keeps the shipped data fresh (faster first load).
+name: Update races
+
+on:
+  schedule:
+    - cron: "17 21 * * 0"   # Sunday evening (UTC), after most races
+    - cron: "17 6 * * *"    # every morning, to pick up official data that arrives later
+  workflow_dispatch: {}      # "Run workflow" button in the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-races
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fetch new races and rebuild the page
+        run: node scripts/build.js
+      - name: Save the changes
+        run: |
+          if [ -n "$(git status --porcelain -- data index.html)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data index.html
+            git commit -m "Add latest race data"
+            git push
+          else
+            echo "Nothing new."
+          fi

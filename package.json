@@ -1,0 +1,13 @@
+{
+  "name": "f1-race-replay",
+  "private": true,
+  "description": "Replay any Formula 1 race on its real circuit in about a minute. Free, no server.",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "build:offline": "node scripts/build.js --offline",
+    "check": "node scripts/check.js",
+    "video": "node tools/render-video.js"
+  },
+  "optionalDependencies": { "@napi-rs/canvas": "^0.1.0" },
+  "engines": { "node": ">=20" }
+}

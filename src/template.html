@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F1 Race Replay</title>
+<meta name="description" content="Replay any Formula 1 race on its real circuit in about a minute. Follow any driver, see every overtake. Free.">
+<meta property="og:title" content="F1 Race Replay">
+<meta property="og:description" content="Replay any Formula 1 race on its real circuit in about a minute. Follow any driver, see every overtake. Free.">
+<meta name="theme-color" content="#0f1115">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0f1115; --card:#171a21; --line:#262a33; --fg:#e8e8ea; --dim:#8a8f9c; --red:#e10600; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family:Inter,system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:640px; margin:0 auto; padding:16px 16px 48px; }
+  header { display:flex; align-items:baseline; gap:10px; margin:4px 0 14px; }
+  header h1 { font-size:22px; margin:0; letter-spacing:-.01em; }
+  header .tag { color:var(--red); font-weight:700; font-size:13px; letter-spacing:.08em; }
+  input[type=search] { width:100%; padding:13px 14px; border-radius:12px; border:1px solid var(--line);
+    background:var(--card); color:var(--fg); font:inherit; font-size:16px; outline:none; }
+  input[type=search]:focus { border-color:#444a58; }
+  h2 { font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); margin:22px 0 10px; font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px; }
+  .drv { display:flex; align-items:center; gap:10px; padding:10px; border-radius:12px; background:var(--card);
+    border:1px solid transparent; cursor:pointer; text-align:left; color:inherit; font:inherit; }
+  .drv:hover { border-color:var(--line); }
+  .badge { flex:none; width:34px; height:34px; border-radius:50%; display:grid; place-items:center;
+    font-weight:700; font-size:14px; }
+  .drv .t { min-width:0; }
+  .drv b { display:block; font-size:15px; }
+  .drv span { display:block; font-size:12px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .list { display:flex; flex-direction:column; gap:6px; }
+  .row { display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:12px; background:var(--card);
+    cursor:pointer; border:1px solid transparent; color:inherit; font:inherit; text-align:left; width:100%; }
+  .row:hover { border-color:var(--line); }
+  .row .rnd { color:var(--dim); font-size:12px; width:30px; font-weight:600; }
+  .row .nm { flex:1; font-weight:600; }
+  .row .rs { color:var(--dim); font-size:13px; font-variant-numeric:tabular-nums; }
+  .row .rs b { color:var(--fg); }
+  .back { background:none; border:0; color:var(--dim); font:inherit; font-size:14px; padding:6px 0; cursor:pointer; }
+  .hero { display:flex; align-items:center; gap:14px; margin:8px 0 6px; }
+  .hero .badge { width:52px; height:52px; font-size:20px; }
+  .hero h3 { margin:0; font-size:22px; }
+  .hero p { margin:2px 0 0; color:var(--dim); font-size:14px; }
+  canvas { width:100%; height:auto; display:block; border-radius:14px; background:var(--bg); border:1px solid var(--line); }
+  .controls { display:flex; align-items:center; gap:10px; margin:12px 0 4px; }
+  .btn { background:var(--card); border:1px solid var(--line); color:var(--fg); font:inherit; font-weight:600;
+    font-size:14px; padding:10px 14px; border-radius:10px; cursor:pointer; }
+  .btn.primary { background:var(--red); border-color:var(--red); color:#fff; }
+  .btn:disabled { opacity:.45; cursor:default; }
+  input[type=range] { flex:1; accent-color:var(--red); }
+  .seg { display:inline-flex; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:3px; }
+  .seg button { background:none; border:0; color:var(--dim); font:inherit; font-size:13px; font-weight:600;
+    padding:7px 12px; border-radius:7px; cursor:pointer; }
+  .seg button.on { background:#2a2f3a; color:var(--fg); }
+  .opts { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin:10px 0; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:5px 10px 5px 5px; border-radius:999px;
+    background:var(--card); border:1px solid var(--line); color:var(--fg); font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+  .chip .badge { width:24px; height:24px; font-size:11px; }
+  .chip.on { border-color:var(--fg); }
+  .chip.off { opacity:.5; }
+  .note { color:var(--dim); font-size:13px; min-height:18px; margin-top:6px; }
+  .hide { display:none !important; }
+  .empty { color:var(--dim); font-size:14px; padding:8px 2px; }
+  .prov { font-size:11px; font-weight:600; color:#f5c518; border:1px solid #5a4a12; border-radius:6px; padding:1px 6px; margin-left:8px; }
+  footer { color:var(--dim); font-size:12px; line-height:1.5; margin-top:36px; padding-top:16px; border-top:1px solid var(--line); }
+  footer a { color:var(--dim); }
+  nav { display:flex; flex-wrap:wrap; gap:6px; margin:-4px 0 14px; }
+  nav a { color:var(--dim); text-decoration:none; font-size:13px; font-weight:600; padding:5px 10px; border-radius:999px; border:1px solid var(--line); }
+  nav a.on { color:var(--fg); border-color:var(--fg); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><span class="tag">F1</span><h1>Race Replay <span id="season" style="color:var(--dim);font-weight:400"></span></h1></header>
+  <nav id="seasons" class="hide"></nav>
+
+  <!-- HOME: search drivers and races -->
+  <section id="home">
+    <input id="q" type="search" placeholder="Search a driver, number or race…" autocomplete="off">
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--dim);font-size:14px;cursor:pointer">
+      <input type="checkbox" id="spoil" style="accent-color:var(--red);width:18px;height:18px"> Hide results (watching later? no spoilers)
+    </label>
+    <div class="note" id="upd"></div>
+    <h2>Drivers</h2>
+    <div id="drivers" class="grid"></div>
+    <h2>Races</h2>
+    <div id="races" class="list"></div>
+  </section>
+
+  <!-- DRIVER: pick one of their races -->
+  <section id="driver" class="hide">
+    <button class="back" data-back>← All drivers and races</button>
+    <div class="hero" id="dhero"></div>
+    <h2>Pick a race</h2>
+    <div id="druns" class="list"></div>
+  </section>
+
+  <!-- PLAYER -->
+  <section id="player" class="hide">
+    <button class="back" data-back>← Back</button>
+    <canvas id="cv" width="1080" height="1350"></canvas>
+    <div class="controls">
+      <button class="btn" id="play">Pause</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0">
+    </div>
+    <div class="opts">
+      <div class="seg" id="labelmode">
+        <button data-m="code">Name</button><button data-m="num">Number</button><button data-m="both" class="on">Both</button>
+      </div>
+      <div class="seg" id="length">
+        <button data-len="hl60" class="on">1 min</button><button data-len="hl180">2.5 min</button><button data-len="full">Every lap</button>
+      </div>
+    </div>
+    <div class="opts">
+      <span style="color:var(--dim);font-size:13px">Video shape</span>
+      <div class="seg" id="fmt">
+        <button data-fmt="45" class="on">4:5 feed</button><button data-fmt="916">9:16 Reels</button>
+      </div>
+    </div>
+    <div class="opts">
+      <span style="color:var(--dim);font-size:13px">Gap shown</span>
+      <div class="seg" id="gapm">
+        <button data-gap="leader" class="on">To leader</button><button data-gap="ahead">To car ahead</button>
+      </div>
+    </div>
+    <div class="opts">
+      <span style="color:var(--dim);font-size:13px">Leaderboard</span>
+      <div class="seg" id="champ">
+        <button data-ch="0">Race only</button><button data-ch="1" class="on">Race + Season</button>
+      </div>
+    </div>
+    <div class="opts">
+      <span style="color:var(--dim);font-size:13px">Seconds per lap</span>
+      <div class="seg" id="speed">
+        <button data-sp="8">8s</button><button data-sp="15" class="on">15s</button><button data-sp="30">30s</button><button data-sp="60">60s</button>
+      </div>
+    </div>
+    <button class="btn primary" id="save" style="width:100%">Save video</button>
+    <div class="opts hide" id="got">
+      <button class="btn primary" id="dl" style="flex:1">Download video</button>
+      <button class="btn" id="shr" style="flex:1">Share</button>
+    </div>
+    <div class="note" id="note"></div>
+    <h2>Highlight a driver</h2>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <footer>
+    Free to use. An unofficial fan project built on public data from
+    <a href="https://github.com/jolpica/jolpica-f1">Jolpica-F1</a> and <a href="https://openf1.org">OpenF1</a>,
+    with circuit outlines from <a href="https://github.com/bacinger/f1-circuits">bacinger/f1-circuits</a>.
+    Not associated in any way with the Formula 1 companies. F1, FORMULA ONE, FORMULA 1,
+    FIA FORMULA ONE WORLD CHAMPIONSHIP, GRAND PRIX and related marks are trade marks of Formula One Licensing B.V.
+  </footer>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const $ = s => document.querySelector(s);
+const plain = s => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// ---------- data helpers ----------
+// each race points at its circuit outline by id (outlines are stored once, in DATA.tracks)
+const withTrack = r => { r.track = DATA.tracks[r.circuitId] || null; return r; };
+const races = DATA.races.map(withTrack).sort((a, b) => a.round - b.round);
+const drivers = {};               // season index: id -> driver + their races
+let driverList = [];
+function indexDrivers() {
+  for (const k in drivers) delete drivers[k];
+  for (const r of races) for (const d of r.drivers) {
+    const e = drivers[d.id] ||= { id: d.id, code: d.code, name: d.name, runs: [] };
+    Object.assign(e, { num: d.num, team: d.team, color: d.color });   // latest team wins
+    e.runs.push({ round: r.round, short: r.short, grid: d.grid ?? d.pos[0], finish: d.finish, done: d.done });
+  }
+  driverList = Object.values(drivers).sort((a, b) => a.code.localeCompare(b.code));
+}
+indexDrivers();
+
+function ink(hex) {   // dark text on bright badges, white on dark ones
+  const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? "#111" : "#fff";
+}
+function badge(d, cls = "") {
+  return `<span class="badge ${cls}" style="background:${d.color};color:${ink(d.color)}">${d.num}</span>`;
+}
+const result = x => x.done ? `P${x.finish}` : "DNF";
+const gridTxt = g => g ? `P${g}` : "Pit lane";      // official grid slot; 0 = started from the pit lane
+let NOSPOIL = false;
+try { NOSPOIL = localStorage.getItem("f1-nospoil") === "1"; } catch {}
+
+// ---------- views ----------
+function show(id) {
+  for (const s of ["home", "driver", "player"]) $("#" + s).classList.toggle("hide", s !== id);
+  if (id !== "player") stopLoop();
+  window.scrollTo(0, 0);
+}
+function renderHome() {
+  const q = plain($("#q").value.trim());
+  const dm = driverList.filter(d => !q || plain(`${d.name} ${d.code} ${d.num} ${d.team}`).includes(q));
+  const rm = races.filter(r => !q || plain(`${r.name} round ${r.round}`).includes(q)).reverse();
+  $("#drivers").innerHTML = dm.map(d =>
+    `<button class="drv" data-d="${d.id}">${badge(d)}<span class="t"><b>${d.code}</b><span>${d.name}</span></span></button>`
+  ).join("") || `<div class="empty">No driver matches.</div>`;
+  $("#races").innerHTML = rm.map(r => {
+    const w = r.drivers[0];
+    const right = NOSPOIL ? r.date : `Winner <b>${w.code}</b>`;
+    const prov = r.src === "openf1" ? `<span class="prov">provisional</span>` : "";
+    return `<button class="row" data-r="${r.round}"><span class="rnd">R${r.round}</span><span class="nm">${r.short}${prov}</span>
+      <span class="rs">${right}</span></button>`;
+  }).join("") || `<div class="empty">No race matches.</div>`;
+}
+function openDriver(id) {
+  const d = drivers[id];
+  $("#dhero").innerHTML = `${badge(d)}<div><h3>${d.name}</h3><p>${d.team} · ${d.runs.length} races</p></div>`;
+  $("#druns").innerHTML = d.runs.slice().reverse().map(x =>
+    `<button class="row" data-r="${x.round}" data-f="${id}"><span class="rnd">R${x.round}</span><span class="nm">${x.short}</span>
+     <span class="rs">${NOSPOIL ? `Started ${gridTxt(x.grid)}` : `${gridTxt(x.grid)} → <b>${result(x)}</b>`}</span></button>`).join("");
+  setHash("driver-" + id.replace(/_/g, "-"));
+  show("driver");
+}
+
+// ---------- the race on track (drawing lives in track.js) ----------
+/*__TRACKJS__*/
+const cv = $("#cv"), ctx = cv.getContext("2d");
+let P = null;   // player state
+let LAPSEC = 15;      // seconds of video per watched lap (a real lap is about 70-100 s)
+let PLAN = "hl60";    // hl60 = 1-minute highlights, hl180 = 2.5 minutes, full = every lap
+let CHAMP = true;     // leaderboard shows championship position next to race position
+let FMT = "45";       // "45" = 4:5 feed post, "916" = 9:16 Reels / Shorts
+let GAP = "leader";   // "leader" or "ahead" (interval to the car in front)
+const TOTAL = () => TR.total(P.st, { plan: PLAN, focus: P.focus, lapSec: LAPSEC });
+
+function openRace(round, focus = null) {
+  const race = races.find(r => r.round === +round);
+  cv.height = FMT === "916" ? 1920 : 1350;
+  ready = null; $("#got").classList.add("hide"); $("#note").textContent = "";
+  P = { race, st: TR.prepare(race, races, FMT), focus, s: 0, playing: true, mode: P?.mode || "both", rec: null, snap: true };
+  const chipOrder = NOSPOIL ? race.drivers.slice().sort((a, b) => a.pos[0] - b.pos[0]) : race.drivers;
+  $("#chips").innerHTML = chipOrder.map(d =>
+    `<button class="chip" data-c="${d.id}">${badge(d)}${d.code}</button>`).join("");
+  syncChips();
+  setHash("race-" + race.round + (focus ? "-" + focus.replace(/_/g, "-") : ""));
+  show("player");
+  startLoop();
+}
+function syncChips() {
+  document.querySelectorAll(".chip").forEach(c => {
+    c.classList.toggle("on", c.dataset.c === P.focus);
+    c.classList.toggle("off", !!P.focus && c.dataset.c !== P.focus);
+  });
+  document.querySelectorAll("#labelmode button").forEach(b => b.classList.toggle("on", b.dataset.m === P.mode));
+  document.querySelectorAll("#length button").forEach(b => b.classList.toggle("on", b.dataset.len === PLAN));
+  document.querySelectorAll("#fmt button").forEach(b => b.classList.toggle("on", b.dataset.fmt === FMT));
+  document.querySelectorAll("#gapm button").forEach(b => b.classList.toggle("on", b.dataset.gap === GAP));
+  document.querySelectorAll("#champ button").forEach(b => b.classList.toggle("on", (b.dataset.ch === "1") === CHAMP));
+  document.querySelectorAll("#speed button").forEach(b => b.classList.toggle("on", +b.dataset.sp === LAPSEC));
+}
+function draw(dt) {
+  TR.frame(ctx, P.st, P.s, { focus: P.focus, mode: P.mode, plan: PLAN, lapSec: LAPSEC, year: DATA.season, champ: CHAMP, gap: GAP, dt, snap: P.snap });
+  P.snap = false;
+}
+
+// ---------- playback ----------
+let raf = 0, lastTs = 0;
+function frame(ts) {
+  const dt = lastTs ? (ts - lastTs) / 1000 : 0; lastTs = ts;
+  const step = P.playing ? Math.min(dt, 0.1) : 0;
+  if (P.playing) {
+    P.s = Math.min(TOTAL(), P.s + step);
+    if (P.s >= TOTAL()) { P.playing = false; if (P.rec) finishRec(); }
+  }
+  draw(step);
+  $("#scrub").value = Math.round(P.s / TOTAL() * 1000);
+  $("#play").textContent = P.playing ? "Pause" : (P.s >= TOTAL() ? "Replay" : "Play");
+  if (P.rec) $("#note").textContent = `Recording… ${Math.floor(P.s)}s of ${Math.round(TOTAL())}s. Keep this screen open.`;
+  raf = requestAnimationFrame(frame);
+}
+function startLoop() { stopLoop(); lastTs = 0; raf = requestAnimationFrame(frame); }
+function stopLoop() { cancelAnimationFrame(raf); raf = 0; }
+
+// ---------- saving a video ----------
+// Inside Claude, files are saved through Claude's own download prompt. On the open web
+// the viewer gets normal Download and Share buttons. Which one applies is checked when
+// a recording finishes, so it doesn't matter how early Claude's runtime shows up.
+let claudeSave = null;  // promise for Claude's download capability (null on the open web)
+const claudeDownloads = () => window.claude ? (claudeSave ||= window.claude.use("downloads").catch(() => null)) : null;
+let ready = null;       // a finished recording waiting for the viewer to tap Download or Share
+function pickType() {
+  for (const t of ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"])
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
+  return null;
+}
+function startRec() {
+  const type = pickType();
+  if (!type || !cv.captureStream) { $("#note").textContent = "This browser can't record video. Try Chrome or Safari."; return; }
+  const chunks = [], rec = new MediaRecorder(cv.captureStream(30), { mimeType: type, videoBitsPerSecond: 8e6 });
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = async () => {
+    const ext = type.startsWith("video/mp4") ? "mp4" : "webm";
+    const blob = new Blob(chunks, { type: type.split(";")[0] });
+    const d = P.focus ? "-" + drivers[P.focus].code : "";
+    const filename = `${DATA.season}-${P.race.short.toLowerCase().replace(/\s+/g, "-")}${d}${FMT === "916" ? "-vertical" : ""}.${ext}`;
+    const downloads = await claudeDownloads();
+    if (downloads) {                           // inside Claude
+      try { await downloads.save({ filename, data: blob }); $("#note").textContent = "Saved."; }
+      catch (e) { $("#note").textContent = e && e.code === "declined" ? "Save cancelled." : "Couldn't save here: " + (e?.message || e?.code || e); }
+    } else if (window.claude) {                // inside Claude, but this view can't save files
+      $("#note").textContent = "This view can't save files. Open the page in your browser to download the video.";
+    } else {                                   // on the open web: the viewer taps Download or Share
+      ready = { blob, filename, mime: type.split(";")[0] };
+      let canShare = false;
+      try { canShare = !!navigator.canShare && navigator.canShare({ files: [new File([blob], filename, { type: ready.mime })] }); } catch {}
+      $("#shr").classList.toggle("hide", !canShare);
+      $("#got").classList.remove("hide");
+      $("#note").textContent = "Your video is ready.";
+    }
+    setBusy(false);
+  };
+  ready = null; $("#got").classList.add("hide");
+  P.rec = rec; P.s = 0; P.snap = true; P.playing = true; setBusy(true);
+  rec.start(1000);
+}
+function finishRec() { const r = P.rec; P.rec = null; r.stop(); $("#note").textContent = "Finishing the file…"; }
+function setBusy(b) {
+  for (const el of ["#save", "#play", "#scrub"]) $(el).disabled = b;
+  document.querySelectorAll(".chip, #labelmode button, #length button, #speed button, #champ button, #fmt button, #gapm button, .back").forEach(x => x.disabled = b);
+}
+
+// ---------- events ----------
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-d],[data-r],[data-c],[data-m],[data-len],[data-sp],[data-ch],[data-fmt],[data-gap],[data-back]");
+  if (!el || el.disabled) return;
+  if (el.dataset.back !== undefined) { setHash(""); show("home"); renderHome(); return; }
+  if (el.dataset.d) return openDriver(el.dataset.d);
+  if (el.dataset.r) return openRace(el.dataset.r, el.dataset.f || null);
+  if (el.dataset.c) { P.focus = P.focus === el.dataset.c ? null : el.dataset.c; P.s = 0; P.snap = true; P.playing = true; syncChips();
+    setHash("race-" + P.race.round + (P.focus ? "-" + P.focus.replace(/_/g, "-") : "")); return; }
+  if (el.dataset.m) { P.mode = el.dataset.m; syncChips(); }
+  if (el.dataset.sp) { LAPSEC = +el.dataset.sp; P.s = 0; P.snap = true; P.playing = true; syncChips(); }
+  if (el.dataset.ch) { CHAMP = el.dataset.ch === "1"; syncChips(); }
+  if (el.dataset.gap) { GAP = el.dataset.gap; syncChips(); }
+  if (el.dataset.fmt) { FMT = el.dataset.fmt; const f = P.focus; openRace(P.race.round, f); return; }
+  if (el.dataset.len) { PLAN = el.dataset.len; P.s = 0; P.snap = true; P.playing = true; syncChips(); }
+});
+$("#q").addEventListener("input", renderHome);
+$("#spoil").checked = NOSPOIL;
+$("#spoil").addEventListener("change", e => {
+  NOSPOIL = e.target.checked;
+  try { localStorage.setItem("f1-nospoil", NOSPOIL ? "1" : "0"); } catch {}
+  renderHome();
+});
+$("#play").onclick = () => { if (P.s >= TOTAL()) { P.s = 0; P.snap = true; } P.playing = !P.playing; };
+$("#scrub").oninput = e => { P.s = e.target.value / 1000 * TOTAL(); P.playing = false; P.snap = true; };
+$("#save").onclick = startRec;
+$("#dl").onclick = () => {
+  if (!ready) return;
+  const a = document.createElement("a"); a.href = URL.createObjectURL(ready.blob); a.download = ready.filename;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+$("#shr").onclick = async () => {
+  if (!ready) return;
+  try { await navigator.share({ files: [new File([ready.blob], ready.filename, { type: ready.mime })], title: `${P.race.name} ${DATA.season}` }); } catch {}
+};
+
+// ---------- new races add themselves ----------
+// On the open web the browser asks the free APIs directly (see datasource.js),
+// so nobody runs or pays for a server. Inside Claude the page is sandboxed,
+// the request is blocked, and the page simply keeps the races it shipped with.
+/*__DATASOURCE__*/
+const SRC = F1DATA.make(url => fetch(url));
+const savedKey = round => `f1rr-${DATA.season}-${round}`;
+function adopt(race) {                         // add or replace a race, then refresh the lists
+  withTrack(race);
+  const i = races.findIndex(r => r.round === race.round);
+  if (i >= 0) races[i] = race; else races.push(race);
+  races.sort((a, b) => a.round - b.round);
+  indexDrivers();
+  if (!$("#home").classList.contains("hide")) renderHome();
+}
+function loadSaved() {                         // races this browser fetched on an earlier visit
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(`f1rr-${DATA.season}-`)) continue;
+      const saved = JSON.parse(localStorage.getItem(k)), mine = races.find(r => r.round === saved.round);
+      if (!mine || (mine.src === "openf1" && saved.src === "jolpica")) adopt(saved);
+      else if (mine.src !== "openf1") localStorage.removeItem(k);      // the shipped data has caught up
+    }
+  } catch {}
+}
+const triedKey = round => `f1rr.tried.${DATA.season}.${round}`;
+async function selfUpdate() {
+  // a race that wasn't available a moment ago isn't asked for again for ten minutes
+  const shouldTry = round => {
+    try {
+      if (Date.now() - (+localStorage.getItem(triedKey(round)) || 0) < 10 * 60000) return false;
+      localStorage.setItem(triedKey(round), Date.now());
+    } catch {}
+    return true;
+  };
+  try {
+    const { added, waiting, later } = await SRC.update(DATA.season, races, {
+      schedule: DATA.calendar,                 // shipped with the page: a normal visit makes no API calls at all
+      max: 3,                                  // at most three races per visit: go easy on the free APIs
+      shouldTry,
+      onStatus: text => $("#upd").textContent = text,
+      onRace: race => { try { localStorage.setItem(savedKey(race.round), JSON.stringify(race)); } catch {} adopt(race); },
+    });
+    $("#upd").textContent =
+      added.length ? "Added: " + added.map(r => r.name).join(", ") + (later.length ? `. Open the page again for ${later.length} more.` : "")
+      : waiting.length ? `The ${waiting[0].raceName} isn't in the free data yet. Check back in a little while.`
+      : "";
+  } catch { $("#upd").textContent = ""; }      // offline, or inside a sandbox: keep what we have
+}
+
+// ---------- start ----------
+$("#season").textContent = DATA.season;
+if (DATA.seasons && DATA.seasons.length > 1) {
+  $("#seasons").innerHTML = DATA.seasons.map(s => `<a href="${s.href}"${s.season === DATA.season ? ' class="on"' : ""}>${s.season}</a>`).join("");
+  $("#seasons").classList.remove("hide");
+}
+loadSaved();
+renderHome();
+document.fonts.load("700 40px Inter").catch(() => {});
+function route() {
+  const h = location.hash.slice(1), toId = s => s.replace(/-/g, "_");
+  let m;
+  if ((m = h.match(/^race-(\d+)(?:-(.+))?$/))) {
+    const id = m[2] && toId(m[2]);
+    if (races.some(r => r.round === +m[1])) return openRace(m[1], id && drivers[id] ? id : null);
+  }
+  if ((m = h.match(/^driver-(.+)$/)) && drivers[toId(m[1])]) return openDriver(toId(m[1]));
+  show("home");
+}
+let lastHash = null;
+function setHash(h) { lastHash = h; location.hash = h; }
+window.addEventListener("hashchange", () => {   // only react to hashes we didn't set ourselves
+  if (P?.rec || location.hash.slice(1) === lastHash) return;
+  route();
+});
+route();
+selfUpdate();
+if (window.claude) claudeDownloads().then(d => { if (!d) $("#save").classList.add("hide"); });
+</script>
+</body>
+</html>
